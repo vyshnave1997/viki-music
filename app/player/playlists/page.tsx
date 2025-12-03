@@ -1,354 +1,292 @@
 // ============================================
-// app/player/playlists/page.tsx - Playlists Management Page
+// app/player/playlists/page.tsx - COMPLETE PLAYLISTS PAGE
 // ============================================
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { 
-  Layout, 
-  Menu, 
-  Input, 
-  Avatar, 
-  Typography, 
-  Space, 
+import {
+  Layout,
+  Card,
+  Button,
+  Modal,
+  Form,
+  Input,
+  Switch,
+  Space,
+  Typography,
   Spin,
   Empty,
-  Button,
-  Drawer,
-  Modal,
-  List,
-  Card,
   message,
-  Popconfirm,
-  Form
+  Dropdown,
+  Tag,
+  Statistic,
+  Row,
+  Col,
+  Avatar
 } from 'antd';
 import {
-  FireOutlined,
-  HeartOutlined,
-  ClockCircleOutlined,
-  CustomerServiceOutlined,
-  AudioOutlined,
-  CloudUploadOutlined,
-  MenuOutlined,
-  SoundOutlined,
-  UserOutlined,
-  UnorderedListOutlined,
-  SettingOutlined,
-  LogoutOutlined,
   PlusOutlined,
+  ArrowLeftOutlined,
+  PlayCircleOutlined,
   DeleteOutlined,
   EditOutlined,
-  PlayCircleOutlined,
-  FolderOutlined
+  EllipsisOutlined,
+  SoundOutlined,
+  LockOutlined,
+  GlobalOutlined,
+  SwapOutlined,
+  FolderOpenOutlined
 } from '@ant-design/icons';
-import Player from '@/components/Player';
-import { useAudio } from '@/context/AudioContext';
+import type { MenuProps } from 'antd';
+import { usePlaylist } from '@/hooks/usePlaylist';
 
-const { Sider, Content, Header } = Layout;
+const { Content } = Layout;
 const { Title, Text } = Typography;
+const { TextArea } = Input;
+
+interface Track {
+  id: string;
+  title: string;
+  artist: string;
+  url: string;
+  artwork?: string;
+  duration?: number;
+  source: string;
+  addedAt?: Date;
+}
 
 interface Playlist {
   _id: string;
   name: string;
-  userId: string;
-  tracks: any[];
+  description?: string;
+  tracks: Track[];
+  isPublic: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+interface PlaylistStats {
+  totalPlaylists: number;
+  totalTracks: number;
+  publicPlaylists: number;
+  privatePlaylists: number;
 }
 
 export default function PlaylistsPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const { play } = useAudio();
+  const { playPlaylist, shufflePlaylist } = usePlaylist();
 
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [drawerVisible, setDrawerVisible] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [profileModalVisible, setProfileModalVisible] = useState(false);
-  const [profileDrawerVisible, setProfileDrawerVisible] = useState(false);
+  const [stats, setStats] = useState<PlaylistStats | null>(null);
+  const [loading, setLoading] = useState(true);
   const [createModalVisible, setCreateModalVisible] = useState(false);
+  const [editModalVisible, setEditModalVisible] = useState(false);
   const [selectedPlaylist, setSelectedPlaylist] = useState<Playlist | null>(null);
-  const [playlistDetailsVisible, setPlaylistDetailsVisible] = useState(false);
   const [form] = Form.useForm();
+  const [editForm] = Form.useForm();
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.push('/');
+    } else if (status === 'authenticated') {
+      loadPlaylists();
+      loadStats();
     }
   }, [status, router]);
 
-  useEffect(() => {
-    if (session) {
-      loadPlaylists();
-    }
-  }, [session]);
-
   const loadPlaylists = async () => {
-    setLoading(true);
     try {
+      setLoading(true);
       const res = await fetch('/api/playlists');
+      
+      if (!res.ok) {
+        throw new Error('Failed to load playlists');
+      }
+
       const data = await res.json();
       setPlaylists(data);
     } catch (error) {
       console.error('Error loading playlists:', error);
       message.error('Failed to load playlists');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
-  const handleCreatePlaylist = async (values: { name: string }) => {
+  const loadStats = async () => {
     try {
+      const res = await fetch('/api/playlists/stats');
+      if (res.ok) {
+        const data = await res.json();
+        setStats(data);
+      }
+    } catch (error) {
+      console.error('Error loading stats:', error);
+    }
+  };
+
+  const handleCreatePlaylist = async (values: any) => {
+    try {
+      setSubmitting(true);
       const res = await fetch('/api/playlists', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: values.name })
+        body: JSON.stringify(values)
       });
 
-      if (res.ok) {
-        message.success('Playlist created successfully');
-        setCreateModalVisible(false);
-        form.resetFields();
-        loadPlaylists();
-      } else {
-        message.error('Failed to create playlist');
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || 'Failed to create playlist');
       }
-    } catch (error) {
+
+      message.success('Playlist created successfully');
+      setCreateModalVisible(false);
+      form.resetFields();
+      loadPlaylists();
+      loadStats();
+    } catch (error: any) {
       console.error('Error creating playlist:', error);
-      message.error('Failed to create playlist');
+      message.error(error.message || 'Failed to create playlist');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleEditPlaylist = async (values: any) => {
+    if (!selectedPlaylist) return;
+
+    try {
+      setSubmitting(true);
+      const res = await fetch(`/api/playlists/${selectedPlaylist._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values)
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || 'Failed to update playlist');
+      }
+
+      message.success('Playlist updated successfully');
+      setEditModalVisible(false);
+      setSelectedPlaylist(null);
+      editForm.resetFields();
+      loadPlaylists();
+    } catch (error: any) {
+      console.error('Error updating playlist:', error);
+      message.error(error.message || 'Failed to update playlist');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDeletePlaylist = async (playlistId: string) => {
-    try {
-      const res = await fetch(`/api/playlists/${playlistId}`, {
-        method: 'DELETE'
-      });
+    Modal.confirm({
+      title: 'Delete Playlist',
+      content: 'Are you sure you want to delete this playlist? This action cannot be undone.',
+      okText: 'Delete',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          const res = await fetch(`/api/playlists/${playlistId}`, {
+            method: 'DELETE'
+          });
 
-      if (res.ok) {
-        message.success('Playlist deleted successfully');
-        loadPlaylists();
-        if (selectedPlaylist?._id === playlistId) {
-          setPlaylistDetailsVisible(false);
-          setSelectedPlaylist(null);
+          if (!res.ok) {
+            throw new Error('Failed to delete playlist');
+          }
+
+          message.success('Playlist deleted successfully');
+          loadPlaylists();
+          loadStats();
+        } catch (error) {
+          console.error('Error deleting playlist:', error);
+          message.error('Failed to delete playlist');
         }
-      } else {
-        message.error('Failed to delete playlist');
       }
-    } catch (error) {
-      console.error('Error deleting playlist:', error);
-      message.error('Failed to delete playlist');
-    }
-  };
-
-  const handleRemoveTrack = async (trackId: string) => {
-    if (!selectedPlaylist) return;
-
-    try {
-      const res = await fetch(`/api/playlists/${selectedPlaylist._id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          track: { id: trackId },
-          action: 'remove'
-        })
-      });
-
-      if (res.ok) {
-        message.success('Track removed from playlist');
-        const updatedPlaylist = await res.json();
-        setSelectedPlaylist(updatedPlaylist);
-        loadPlaylists();
-      } else {
-        message.error('Failed to remove track');
-      }
-    } catch (error) {
-      console.error('Error removing track:', error);
-      message.error('Failed to remove track');
-    }
+    });
   };
 
   const handlePlayPlaylist = (playlist: Playlist) => {
-    if (playlist.tracks.length > 0) {
-      play(playlist.tracks[0], playlist.tracks);
-      message.success(`Playing ${playlist.name}`);
+    const result = playPlaylist(playlist);
+    if (result.success) {
+      message.success(result.message);
     } else {
-      message.info('This playlist is empty');
+      message.warning(result.message);
     }
   };
 
-  const handleProfileMenuClick = (key: string) => {
-    setProfileModalVisible(false);
-    setDrawerVisible(false);
-    
-    switch(key) {
-      case 'profile':
-        setProfileDrawerVisible(true);
-        break;
-      case 'playlists':
-        // Already on playlists page
-        break;
-      case 'uploads':
-        router.push('/player/my-uploads');
-        break;
-      case 'signout':
-        handleSignOut();
-        break;
+  const handleShufflePlaylist = (playlist: Playlist) => {
+    const result = shufflePlaylist(playlist);
+    if (result.success) {
+      message.success(result.message);
+    } else {
+      message.warning(result.message);
     }
   };
 
-  const handleSignOut = async () => {
-    try {
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-      });
-      window.location.href = '/';
-    } catch (error) {
-      console.error('Sign out error:', error);
-    }
+  const openEditModal = (playlist: Playlist) => {
+    setSelectedPlaylist(playlist);
+    editForm.setFieldsValue({
+      name: playlist.name,
+      description: playlist.description,
+      isPublic: playlist.isPublic
+    });
+    setEditModalVisible(true);
   };
 
-  const profileMenuItems = [
+  const getPlaylistMenuItems = (playlist: Playlist): MenuProps['items'] => [
     {
-      key: 'profile',
-      icon: <UserOutlined />,
-      label: 'Profile Info',
+      key: 'play',
+      label: 'Play',
+      icon: <PlayCircleOutlined />,
+      onClick: () => handlePlayPlaylist(playlist)
     },
     {
-      key: 'playlists',
-      icon: <UnorderedListOutlined />,
-      label: 'My Playlists',
+      key: 'shuffle',
+      label: 'Shuffle Play',
+      icon: <SwapOutlined />,
+      onClick: () => handleShufflePlaylist(playlist)
     },
     {
-      key: 'uploads',
-      icon: <SoundOutlined />,
-      label: 'My Uploads',
+      type: 'divider'
     },
     {
-      key: 'signout',
-      icon: <LogoutOutlined />,
-      label: 'Sign Out',
+      key: 'edit',
+      label: 'Edit',
+      icon: <EditOutlined />,
+      onClick: () => openEditModal(playlist)
+    },
+    {
+      key: 'delete',
+      label: 'Delete',
+      icon: <DeleteOutlined />,
       danger: true,
-    },
+      onClick: () => handleDeletePlaylist(playlist._id)
+    }
   ];
 
-  const menuItems = [
-    {
-      key: 'discover',
-      icon: <FireOutlined />,
-      label: 'Discover',
-      onClick: () => {
-        router.push('/player?tab=discover');
-        setDrawerVisible(false);
-      }
-    },
-    {
-      key: 'liked',
-      icon: <HeartOutlined />,
-      label: 'Liked Songs',
-      onClick: () => {
-        router.push('/player?tab=liked');
-        setDrawerVisible(false);
-      }
-    },
-    {
-      key: 'recent',
-      icon: <ClockCircleOutlined />,
-      label: 'Recently Played',
-      onClick: () => {
-        router.push('/player?tab=recent');
-        setDrawerVisible(false);
-      }
-    },
-    {
-      key: 'radio',
-      icon: <CustomerServiceOutlined />,
-      label: 'Radio Stations',
-      onClick: () => {
-        router.push('/player?tab=radio');
-        setDrawerVisible(false);
-      }
-    },
-    {
-      key: 'podcasts',
-      icon: <AudioOutlined />,
-      label: 'Podcasts',
-      onClick: () => {
-        router.push('/player?tab=podcasts');
-        setDrawerVisible(false);
-      }
-    },
-    {
-      key: 'playlists',
-      icon: <UnorderedListOutlined />,
-      label: 'My Playlists',
-      onClick: () => {
-        setDrawerVisible(false);
-      }
-    },
-    {
-      key: 'my-uploads',
-      icon: <SoundOutlined />,
-      label: 'My Uploads',
-      onClick: () => {
-        router.push('/player/my-uploads');
-        setDrawerVisible(false);
-      }
-    },
-    {
-      key: 'upload',
-      icon: <CloudUploadOutlined />,
-      label: 'Upload Music',
-      onClick: () => {
-        router.push('/player?tab=upload');
-        setDrawerVisible(false);
-      }
-    },
-  ];
+  const formatDuration = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
 
-  const sidebarContent = (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div 
-        style={{ 
-          padding: '16px', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '12px',
-          cursor: 'pointer'
-        }}
-        onClick={() => setCollapsed(!collapsed)}
-      >
-        <SoundOutlined style={{ fontSize: '24px', color: '#fff' }} />
-        {!collapsed && (
-          <Title level={4} style={{ margin: 0, color: '#fff' }}>
-            VIKI Music
-          </Title>
-        )}
-      </div>
-      
-      <Menu
-        mode="inline"
-        selectedKeys={['playlists']}
-        items={menuItems}
-        onClick={({ key }) => {
-          const item = menuItems.find(i => i.key === key);
-          if (item?.onClick) {
-            item.onClick();
-          }
-        }}
-        style={{ borderRight: 0, flex: 1 }}
-      />
-    </div>
-  );
+  const getTotalDuration = (tracks: Track[]) => {
+    return tracks.reduce((total, track) => total + (track.duration || 0), 0);
+  };
 
-  if (status === 'loading') {
+  if (status === 'loading' || loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+      <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Space direction="vertical" align="center">
           <Spin size="large" />
-          <Text>Loading VIKI Music...</Text>
+          <Text>Loading playlists...</Text>
         </Space>
       </div>
     );
@@ -359,192 +297,262 @@ export default function PlaylistsPage() {
   }
 
   return (
-    <Layout style={{ height: '100vh' }}>
-      {/* Desktop Sidebar */}
-      <Sider
-        width={200}
-        collapsible
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        breakpoint="lg"
-        collapsedWidth={60}
-        trigger={null}
-        style={{ 
-          background: '#000',
-          display: 'none'
-        }}
-        className="desktop-sider"
-      >
-        {sidebarContent}
-      </Sider>
-
-      {/* Mobile Drawer */}
-      <Drawer
-        placement="left"
-        onClose={() => setDrawerVisible(false)}
-        open={drawerVisible}
-        width={240}
-        styles={{ 
-          body: { 
-            padding: 0, 
-            display: 'flex', 
-            flexDirection: 'column',
-            background: '#000'
-          } 
-        }}
-      >
-        {sidebarContent}
-      </Drawer>
-
-      <Layout>
-        <Header style={{ 
-          background: '#000', 
-          padding: '0 24px',
-          height: '64px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '16px',
-          justifyContent: 'space-between'
-        }}>
-          <Space size="middle" style={{ flex: 1 }}>
+    <Layout style={{ minHeight: '100vh', background: '#f0f2f5' }}>
+      <Content style={{ padding: '24px' }}>
+        {/* Header */}
+        <div style={{ marginBottom: '24px' }}>
+          <Space direction="vertical" size="small" style={{ width: '100%' }}>
             <Button
-              icon={<MenuOutlined />}
-              onClick={() => setDrawerVisible(true)}
-              className="mobile-menu-btn"
-              style={{ background: 'transparent', border: 'none', color: '#fff' }}
-            />
-
-            <div className="logo-header" style={{ display: 'none', alignItems: 'center', gap: '8px' }}>
-              <SoundOutlined style={{ fontSize: '24px', color: '#fff' }} />
-              <Title level={4} style={{ margin: 0, color: '#fff' }}>
-                VIKI Music
-              </Title>
-            </div>
-            
-            <Title level={4} style={{ margin: 0, color: '#fff' }}>
-              My Playlists
-            </Title>
-          </Space>
-
-          <Space>
-            <Button 
-              type="primary" 
-              icon={<PlusOutlined />}
-              onClick={() => setCreateModalVisible(true)}
+              icon={<ArrowLeftOutlined />}
+              onClick={() => router.push('/player')}
+              type="text"
             >
-              Create Playlist
+              Back to Player
             </Button>
-
-            <Avatar 
-              src={session?.user?.image} 
-              size={40}
-              style={{ cursor: 'pointer' }}
-              onClick={() => setProfileModalVisible(true)}
-              className="header-profile"
-            />
-          </Space>
-        </Header>
-
-        <Content style={{ 
-          padding: '24px', 
-          overflow: 'auto',
-          background: '#f0f2f5'
-        }}>
-          {loading ? (
-            <div style={{ textAlign: 'center', padding: '40px' }}>
-              <Spin size="large" />
-            </div>
-          ) : playlists.length === 0 ? (
-            <Empty 
-              description="No playlists yet. Create your first playlist!" 
-              style={{ marginTop: '40px' }}
-            >
-              <Button 
-                type="primary" 
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+              <Space align="center">
+                <Avatar 
+                  size={64} 
+                  icon={<FolderOpenOutlined />}
+                  style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}
+                />
+                <div>
+                  <Title level={2} style={{ margin: 0 }}>My Playlists</Title>
+                  <Text type="secondary">Organize your favorite music</Text>
+                </div>
+              </Space>
+              
+              <Button
+                type="primary"
+                size="large"
                 icon={<PlusOutlined />}
                 onClick={() => setCreateModalVisible(true)}
               >
                 Create Playlist
               </Button>
+            </div>
+          </Space>
+        </div>
+
+        {/* Stats */}
+        {stats && (
+          <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
+            <Col xs={12} sm={6}>
+              <Card>
+                <Statistic
+                  title="Total Playlists"
+                  value={stats.totalPlaylists}
+                  prefix={<FolderOpenOutlined />}
+                  valueStyle={{ color: '#1890ff' }}
+                />
+              </Card>
+            </Col>
+            <Col xs={12} sm={6}>
+              <Card>
+                <Statistic
+                  title="Total Tracks"
+                  value={stats.totalTracks}
+                  prefix={<SoundOutlined />}
+                  valueStyle={{ color: '#52c41a' }}
+                />
+              </Card>
+            </Col>
+            <Col xs={12} sm={6}>
+              <Card>
+                <Statistic
+                  title="Public"
+                  value={stats.publicPlaylists}
+                  prefix={<GlobalOutlined />}
+                  valueStyle={{ color: '#faad14' }}
+                />
+              </Card>
+            </Col>
+            <Col xs={12} sm={6}>
+              <Card>
+                <Statistic
+                  title="Private"
+                  value={stats.privatePlaylists}
+                  prefix={<LockOutlined />}
+                  valueStyle={{ color: '#8c8c8c' }}
+                />
+              </Card>
+            </Col>
+          </Row>
+        )}
+
+        {/* Playlists Grid */}
+        {playlists.length === 0 ? (
+          <Card>
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={
+                <Space direction="vertical">
+                  <Text>No playlists yet</Text>
+                  <Text type="secondary">Create your first playlist to organize your music</Text>
+                </Space>
+              }
+            >
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setCreateModalVisible(true)}
+              >
+                Create Your First Playlist
+              </Button>
             </Empty>
-          ) : (
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-              gap: '16px'
-            }}>
-              {playlists.map((playlist) => (
-                <Card
-                  key={playlist._id}
-                  hoverable
-                  cover={
-                    <div style={{
+          </Card>
+        ) : (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+            gap: '16px'
+          }}>
+            {playlists.map((playlist) => (
+              <Card
+                key={playlist._id}
+                hoverable
+                cover={
+                  <div
+                    style={{
                       height: '200px',
                       background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center'
+                      justifyContent: 'center',
+                      position: 'relative',
+                      cursor: 'pointer'
+                    }}
+                    onClick={() => router.push(`/player/playlists/${playlist._id}`)}
+                  >
+                    <div style={{ textAlign: 'center', color: '#fff' }}>
+                      <FolderOpenOutlined style={{ fontSize: '80px', opacity: 0.3 }} />
+                      <div style={{ fontSize: '48px', fontWeight: 'bold', marginTop: '8px' }}>
+                        {playlist.tracks.length}
+                      </div>
+                      <div style={{ fontSize: '14px', opacity: 0.9 }}>
+                        {playlist.tracks.length === 1 ? 'track' : 'tracks'}
+                      </div>
+                    </div>
+
+                    <div style={{
+                      position: 'absolute',
+                      top: '12px',
+                      right: '12px'
                     }}>
-                      <FolderOutlined style={{ fontSize: '64px', color: '#fff' }} />
+                      <Tag color={playlist.isPublic ? 'blue' : 'default'} icon={playlist.isPublic ? <GlobalOutlined /> : <LockOutlined />}>
+                        {playlist.isPublic ? 'Public' : 'Private'}
+                      </Tag>
+                    </div>
+                  </div>
+                }
+                actions={[
+                  <PlayCircleOutlined
+                    key="play"
+                    onClick={() => handlePlayPlaylist(playlist)}
+                    style={{ fontSize: '18px' }}
+                  />,
+                  <SwapOutlined
+                    key="shuffle"
+                    onClick={() => handleShufflePlaylist(playlist)}
+                    style={{ fontSize: '18px' }}
+                  />,
+                  <Dropdown
+                    menu={{ items: getPlaylistMenuItems(playlist) }}
+                    trigger={['click']}
+                  >
+                    <EllipsisOutlined key="more" style={{ fontSize: '18px' }} />
+                  </Dropdown>
+                ]}
+              >
+                <Card.Meta
+                  title={
+                    <div
+                      onClick={() => router.push(`/player/playlists/${playlist._id}`)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      {playlist.name}
                     </div>
                   }
-                  actions={[
-                    <PlayCircleOutlined 
-                      key="play" 
-                      onClick={() => handlePlayPlaylist(playlist)}
-                    />,
-                    <EditOutlined 
-                      key="edit" 
-                      onClick={() => {
-                        setSelectedPlaylist(playlist);
-                        setPlaylistDetailsVisible(true);
-                      }}
-                    />,
-                    <Popconfirm
-                      title="Delete playlist"
-                      description="Are you sure you want to delete this playlist?"
-                      onConfirm={() => handleDeletePlaylist(playlist._id)}
-                      okText="Yes"
-                      cancelText="No"
-                    >
-                      <DeleteOutlined key="delete" />
-                    </Popconfirm>
-                  ]}
-                >
-                  <Card.Meta
-                    title={playlist.name}
-                    description={`${playlist.tracks.length} tracks`}
-                  />
-                </Card>
-              ))}
-            </div>
-          )}
-        </Content>
-      </Layout>
+                  description={
+                    <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                      <Text type="secondary" ellipsis style={{ display: 'block' }}>
+                        {playlist.description || 'No description'}
+                      </Text>
+                      {playlist.tracks.length > 0 && (
+                        <Text type="secondary" style={{ fontSize: '12px' }}>
+                          Total: {formatDuration(getTotalDuration(playlist.tracks))}
+                        </Text>
+                      )}
+                    </Space>
+                  }
+                />
+              </Card>
+            ))}
+          </div>
+        )}
+      </Content>
 
       {/* Create Playlist Modal */}
       <Modal
-        title="Create New Playlist"
+        title={
+          <Space>
+            <PlusOutlined />
+            <span>Create New Playlist</span>
+          </Space>
+        }
         open={createModalVisible}
         onCancel={() => {
           setCreateModalVisible(false);
           form.resetFields();
         }}
         footer={null}
+        width={500}
       >
         <Form
           form={form}
-          onFinish={handleCreatePlaylist}
           layout="vertical"
+          onFinish={handleCreatePlaylist}
+          initialValues={{ isPublic: false }}
         >
           <Form.Item
             name="name"
             label="Playlist Name"
-            rules={[{ required: true, message: 'Please enter a playlist name' }]}
+            rules={[
+              { required: true, message: 'Please enter a playlist name' },
+              { max: 100, message: 'Name must be less than 100 characters' }
+            ]}
           >
-            <Input placeholder="My Awesome Playlist" />
+            <Input placeholder="e.g., My Favorites" size="large" />
           </Form.Item>
-          <Form.Item>
+
+          <Form.Item
+            name="description"
+            label="Description (Optional)"
+            rules={[
+              { max: 500, message: 'Description must be less than 500 characters' }
+            ]}
+          >
+            <TextArea
+              rows={4}
+              placeholder="Add a description for your playlist..."
+              maxLength={500}
+              showCount
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="isPublic"
+            label="Visibility"
+            valuePropName="checked"
+          >
+            <Switch
+              checkedChildren="Public"
+              unCheckedChildren="Private"
+            />
+          </Form.Item>
+
+          <Form.Item style={{ marginBottom: 0 }}>
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
               <Button onClick={() => {
                 setCreateModalVisible(false);
@@ -552,286 +560,89 @@ export default function PlaylistsPage() {
               }}>
                 Cancel
               </Button>
-              <Button type="primary" htmlType="submit">
-                Create
+              <Button type="primary" htmlType="submit" loading={submitting}>
+                Create Playlist
               </Button>
             </Space>
           </Form.Item>
         </Form>
       </Modal>
 
-      {/* Playlist Details Drawer */}
-      <Drawer
-        title={selectedPlaylist?.name}
-        placement="right"
-        onClose={() => {
-          setPlaylistDetailsVisible(false);
-          setSelectedPlaylist(null);
-        }}
-        open={playlistDetailsVisible}
-        width={400}
-      >
-        {selectedPlaylist && (
-          <>
-            <Space direction="vertical" style={{ width: '100%', marginBottom: '16px' }}>
-              <Text strong>Playlist Information</Text>
-              <Text type="secondary">Created: {new Date(selectedPlaylist.createdAt).toLocaleDateString()}</Text>
-              <Text type="secondary">Tracks: {selectedPlaylist.tracks.length}</Text>
-            </Space>
-
-            {selectedPlaylist.tracks.length === 0 ? (
-              <Empty description="No tracks in this playlist" />
-            ) : (
-              <List
-                dataSource={selectedPlaylist.tracks}
-                renderItem={(track: any, index: number) => (
-                  <List.Item
-                    actions={[
-                      <Button
-                        type="text"
-                        icon={<PlayCircleOutlined />}
-                        onClick={() => play(track, selectedPlaylist.tracks)}
-                      />,
-                      <Popconfirm
-                        title="Remove track"
-                        description="Remove this track from the playlist?"
-                        onConfirm={() => handleRemoveTrack(track.id)}
-                        okText="Yes"
-                        cancelText="No"
-                      >
-                        <Button type="text" danger icon={<DeleteOutlined />} />
-                      </Popconfirm>
-                    ]}
-                  >
-                    <List.Item.Meta
-                      avatar={
-                        track.artwork ? (
-                          <Avatar src={track.artwork} shape="square" size={48} />
-                        ) : (
-                          <Avatar icon={<SoundOutlined />} shape="square" size={48} />
-                        )
-                      }
-                      title={track.title}
-                      description={track.artist}
-                    />
-                  </List.Item>
-                )}
-              />
-            )}
-          </>
-        )}
-      </Drawer>
-
-      {/* Profile Modal */}
+      {/* Edit Playlist Modal */}
       <Modal
-        open={profileModalVisible}
-        onCancel={() => setProfileModalVisible(false)}
-        footer={null}
-        width={220}
-        closeIcon={null}
-        styles={{
-          body: { padding: '12px' }
-        }}
-        style={{
-          position: 'fixed',
-          right: '24px',
-          top: '70px',
-          left: 'auto',
-          bottom: 'auto',
-          margin: 0
-        }}
-      >
-        <div style={{ marginBottom: '12px', paddingBottom: '12px', borderBottom: '1px solid #f0f0f0' }}>
-          <Space direction="vertical" size={4} style={{ width: '100%' }}>
-            <Avatar src={session?.user?.image} size={40} />
-            <div style={{ width: '100%' }}>
-              <Text strong style={{ fontSize: '13px', display: 'block' }} ellipsis>
-                {session?.user?.name}
-              </Text>
-              <Text type="secondary" style={{ fontSize: '11px', display: 'block' }} ellipsis>
-                {session?.user?.email}
-              </Text>
-            </div>
+        title={
+          <Space>
+            <EditOutlined />
+            <span>Edit Playlist</span>
           </Space>
-        </div>
-        
-        <List
-          size="small"
-          dataSource={profileMenuItems}
-          renderItem={(item) => (
-            <List.Item
-              style={{ 
-                cursor: 'pointer', 
-                padding: '8px 10px',
-                borderRadius: '6px',
-                transition: 'background 0.3s',
-                border: 'none'
-              }}
-              onClick={() => handleProfileMenuClick(item.key)}
-              onMouseEnter={(e) => e.currentTarget.style.background = '#f5f5f5'}
-              onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-            >
-              <Space size="small">
-                <span style={{ fontSize: '14px', color: item.danger ? '#ff4d4f' : '#1890ff' }}>
-                  {item.icon}
-                </span>
-                <Text style={{ color: item.danger ? '#ff4d4f' : 'inherit', fontSize: '12px' }}>
-                  {item.label}
-                </Text>
-              </Space>
-            </List.Item>
-          )}
-        />
-      </Modal>
-
-      {/* Profile Info Drawer */}
-      <Drawer
-        title="Profile Information"
-        placement="right"
-        onClose={() => setProfileDrawerVisible(false)}
-        open={profileDrawerVisible}
-        width={400}
+        }
+        open={editModalVisible}
+        onCancel={() => {
+          setEditModalVisible(false);
+          setSelectedPlaylist(null);
+          editForm.resetFields();
+        }}
+        footer={null}
+        width={500}
       >
-        <Space direction="vertical" size="large" style={{ width: '100%' }}>
-          <div style={{ textAlign: 'center' }}>
-            <Avatar src={session?.user?.image} size={80} style={{ marginBottom: '16px' }} />
-            <Title level={4} style={{ marginBottom: '4px' }}>{session?.user?.name}</Title>
-            <Text type="secondary">{session?.user?.email}</Text>
-          </div>
-
-          <div>
-            <Text strong>Account Details</Text>
-            <div style={{ marginTop: '12px', padding: '12px', background: '#f5f5f5', borderRadius: '8px' }}>
-              <Space direction="vertical" style={{ width: '100%' }}>
-                <div>
-                  <Text type="secondary" style={{ fontSize: '12px' }}>Name</Text>
-                  <div><Text>{session?.user?.name}</Text></div>
-                </div>
-                <div>
-                  <Text type="secondary" style={{ fontSize: '12px' }}>Email</Text>
-                  <div><Text>{session?.user?.email}</Text></div>
-                </div>
-                <div>
-                  <Text type="secondary" style={{ fontSize: '12px' }}>Member Since</Text>
-                  <div><Text>January 2024</Text></div>
-                </div>
-              </Space>
-            </div>
-          </div>
-
-          <Button 
-            type="primary" 
-            block 
-            onClick={() => setProfileDrawerVisible(false)}
+        <Form
+          form={editForm}
+          layout="vertical"
+          onFinish={handleEditPlaylist}
+        >
+          <Form.Item
+            name="name"
+            label="Playlist Name"
+            rules={[
+              { required: true, message: 'Please enter a playlist name' },
+              { max: 100, message: 'Name must be less than 100 characters' }
+            ]}
           >
-            Close
-          </Button>
-        </Space>
-      </Drawer>
+            <Input placeholder="e.g., My Favorites" size="large" />
+          </Form.Item>
 
-      <Player />
+          <Form.Item
+            name="description"
+            label="Description (Optional)"
+            rules={[
+              { max: 500, message: 'Description must be less than 500 characters' }
+            ]}
+          >
+            <TextArea
+              rows={4}
+              placeholder="Add a description for your playlist..."
+              maxLength={500}
+              showCount
+            />
+          </Form.Item>
 
-      <style jsx global>{`
-        .desktop-sider {
-          display: flex !important;
-          flex-direction: column;
-        }
+          <Form.Item
+            name="isPublic"
+            label="Visibility"
+            valuePropName="checked"
+          >
+            <Switch
+              checkedChildren="Public"
+              unCheckedChildren="Private"
+            />
+          </Form.Item>
 
-        .desktop-sider .ant-menu-inline {
-          background: #000 !important;
-          color: #fff !important;
-        }
-
-        .desktop-sider .ant-menu-item {
-          color: #fff !important;
-          margin-bottom: 8px !important;
-        }
-
-        .desktop-sider .ant-menu-item:hover {
-          background: #1a1a1a !important;
-          color: #fff !important;
-        }
-
-        .desktop-sider .ant-menu-item-selected {
-          background: #1890ff !important;
-          color: #fff !important;
-        }
-
-        .desktop-sider .ant-menu-item-icon {
-          color: #fff !important;
-        }
-
-        .desktop-sider .ant-layout-sider-trigger {
-          background: #1a1a1a !important;
-          color: #fff !important;
-        }
-
-        .ant-drawer .ant-menu-inline {
-          background: #000 !important;
-          color: #fff !important;
-        }
-
-        .ant-drawer .ant-menu-item {
-          color: #fff !important;
-          margin-bottom: 8px !important;
-        }
-
-        .ant-drawer .ant-menu-item:hover {
-          background: #1a1a1a !important;
-          color: #fff !important;
-        }
-
-        .ant-drawer .ant-menu-item-selected {
-          background: #1890ff !important;
-          color: #fff !important;
-        }
-
-        .ant-drawer .ant-menu-item-icon {
-          color: #fff !important;
-        }
-        
-        .mobile-menu-btn {
-          display: none;
-        }
-
-        .logo-header {
-          display: none !important;
-        }
-
-        @media (max-width: 992px) {
-          .desktop-sider {
-            display: none !important;
-          }
-          
-          .mobile-menu-btn {
-            display: inline-flex !important;
-          }
-
-          .logo-header {
-            display: flex !important;
-          }
-
-          .header-profile {
-            margin-left: auto;
-          }
-        }
-
-        .ant-layout-header {
-          box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-        }
-
-        .ant-menu-item, .ant-menu-submenu-title {
-          height: 40px !important;
-          line-height: 40px !important;
-          margin: 4px 0 !important;
-          padding: 0 16px !important;
-          border-radius: 8px !important;
-        }
-
-        .ant-menu-item-icon {
-          font-size: 18px;
-        }
-      `}</style>
+          <Form.Item style={{ marginBottom: 0 }}>
+            <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+              <Button onClick={() => {
+                setEditModalVisible(false);
+                setSelectedPlaylist(null);
+                editForm.resetFields();
+              }}>
+                Cancel
+              </Button>
+              <Button type="primary" htmlType="submit" loading={submitting}>
+                Save Changes
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
     </Layout>
   );
 }

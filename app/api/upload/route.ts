@@ -1,5 +1,5 @@
 // ============================================
-// app/api/upload/route.ts - WITH ALBUM ART SUPPORT
+// app/api/upload/route.ts - ENHANCED WITH FULL METADATA
 // ============================================
 import { NextRequest, NextResponse } from 'next/server';
 import getSession from '@/lib/auth';
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST: Upload new audio file with optional album art
+// POST: Upload new audio file with full metadata
 export async function POST(req: NextRequest) {
   console.log('📤 POST /api/upload - Starting upload');
   
@@ -59,8 +59,22 @@ export async function POST(req: NextRequest) {
     const file = formData.get('file') as File;
     const title = formData.get('title') as string;
     const artist = formData.get('artist') as string;
+    
+    // Basic fields
     const album = formData.get('album') as string | null;
     const albumArt = formData.get('albumArt') as File | null;
+    
+    // Extended metadata fields
+    const genre = formData.get('genre') as string | null;
+    const language = formData.get('language') as string | null;
+    const mood = formData.get('mood') as string | null;
+    const year = formData.get('year') as string | null;
+    const composer = formData.get('composer') as string | null;
+    const lyricist = formData.get('lyricist') as string | null;
+    const movie = formData.get('movie') as string | null;
+    const label = formData.get('label') as string | null;
+    const copyright = formData.get('copyright') as string | null;
+    const comment = formData.get('comment') as string | null;
 
     console.log('Form data:', {
       hasFile: !!file,
@@ -69,6 +83,10 @@ export async function POST(req: NextRequest) {
       title,
       artist,
       album,
+      genre,
+      language,
+      mood,
+      year,
       hasAlbumArt: !!albumArt
     });
 
@@ -94,18 +112,29 @@ export async function POST(req: NextRequest) {
     const audioResult = await cloudinaryAPI.uploadAudio(file, { title, artist }) as { 
       public_id: string; 
       secure_url: string;
+      duration?: number;
+      format?: string;
     };
     console.log('✅ Audio upload successful:', audioResult.public_id);
 
     // 5. Upload album art to Cloudinary if provided
     let albumArtUrl = null;
     let albumArtCloudinaryId = null;
+    let albumArtMimeType = null;
+    let albumArtType = null;
     
     if (albumArt) {
       try {
         console.log('🖼️ Uploading album art to Cloudinary...');
+        
+        // Get MIME type from form data or default to jpeg
+        albumArtMimeType = formData.get('albumArtMimeType') as string || 'image/jpeg';
+        albumArtType = formData.get('albumArtType') as string || 'Front Cover';
+        
+        console.log('Album art metadata:', { albumArtMimeType, albumArtType });
+        
         const artResult = await cloudinaryAPI.uploadImage(albumArt, { 
-          title: `${title} - Album Art` 
+          title: `${title} - ${albumArtType}` 
         }) as { 
           public_id: string; 
           secure_url: string;
@@ -119,8 +148,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 6. Save to MongoDB
-    console.log('💾 Saving to database...');
+    // 6. Save to MongoDB with full metadata
+    console.log('💾 Saving to database with full metadata...');
     await connectMongoDB();
     const user = await User.findById(session.user.id);
     
@@ -132,12 +161,35 @@ export async function POST(req: NextRequest) {
     const uploadData = {
       id: audioResult.public_id,
       cloudinaryId: audioResult.public_id,
+      
+      // Basic info
       title,
       artist,
       album: album || undefined,
       url: audioResult.secure_url,
+      
+      // Album art with metadata
       albumArt: albumArtUrl || undefined,
       albumArtCloudinaryId: albumArtCloudinaryId || undefined,
+      albumArtMimeType: albumArtMimeType || undefined,
+      albumArtType: albumArtType || undefined,
+      
+      // Extended metadata
+      genre: genre || undefined,
+      language: language || undefined,
+      mood: mood || undefined,
+      year: year ? parseInt(year) : undefined,
+      composer: composer || undefined,
+      lyricist: lyricist || undefined,
+      movie: movie || undefined,
+      label: label || undefined,
+      copyright: copyright || undefined,
+      comment: comment || undefined,
+      
+      // Technical info
+      duration: audioResult.duration || undefined,
+      format: audioResult.format || undefined,
+      
       uploadedAt: new Date()
     };
 
@@ -147,7 +199,7 @@ export async function POST(req: NextRequest) {
     user.uploadedTracks.push(uploadData);
     await user.save();
 
-    console.log('✅ Upload complete and saved to database');
+    console.log('✅ Upload complete and saved to database with full metadata');
     return NextResponse.json(uploadData);
     
   } catch (error) {
