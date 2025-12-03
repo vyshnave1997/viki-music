@@ -1,0 +1,331 @@
+// ============================================
+// components/Player.scss - ANT DESIGN STYLING
+// ============================================
+.player-antd {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #000000;
+  border-top: 1px solid #1f1f1f;
+  z-index: 50;
+
+  .player-container {
+    max-width: 120rem;
+    margin: 0 auto;
+  }
+
+  // Desktop Layout
+  .player-desktop {
+    display: none;
+
+    @media (min-width: 768px) {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 1.5rem;
+    }
+  }
+
+  .player-track {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 200px;
+
+    @media (min-width: 1024px) {
+      min-width: 240px;
+    }
+
+    .track-artwork-wrapper {
+      width: 3.5rem;
+      height: 3.5rem;
+      background: #1a1a1a;
+      border-radius: 0.375rem;
+      flex-shrink: 0;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.2s;
+
+      &:hover {
+        transform: scale(1.05);
+      }
+
+      .track-artwork-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .track-artwork-placeholder {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #4a4a4a;
+      }
+    }
+
+    .track-details {
+      min-width: 0;
+      flex: 1;
+
+      .track-title {
+        color: #ffffff;
+        font-weight: 500;
+        font-size: 0.875rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin: 0;
+      }
+
+      .track-artist {
+        color: #a0a0a0;
+        font-size: 0.75rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin: 0;
+      }
+    }
+  }
+
+  .player-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 48rem;
+    margin: 0 auto;
+
+    .control-buttons {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+
+      .control-btn {
+        color: #a0a0a0;
+        
+        &:hover {
+          color: #ffffff !important;
+        }
+      }
+
+      .play-pause-button {
+        background: #ffffff !important;
+        color: #000000 !important;
+        border: none !important;
+        width: 2.5rem !important;
+        height: 2.5rem !important;
+
+        &:hover {
+          background: #e5e5e5 !important;
+          transform: scale(1.05);
+        }
+
+        .anticon {
+          font-size: 1.25rem;
+        }
+      }
+    }
+
+    .progress-section {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: 100%;
+
+      .time-display {
+        font-size: 0.75rem;
+        color: #a0a0a0;
+        width: 2.5rem;
+        text-align: center;
+      }
+
+      .progress-slider {
+        flex: 1;
+      }
+    }
+  }
+
+  .player-right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 200px;
+    justify-content: flex-end;
+
+    .volume-section {
+      display: none;
+
+      @media (min-width: 1024px) {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .volume-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        color: #a0a0a0;
+      }
+
+      .volume-slider {
+        width: 6rem;
+      }
+    }
+
+    .fullscreen-button {
+      color: #a0a0a0;
+
+      &:hover {
+        color: #ffffff !important;
+      }
+    }
+
+    .queue-badge {
+      padding: 0.25rem 0.5rem;
+      background: #1a1a1a;
+      border: 1px solid #4a4a4a;
+      border-radius: 0.375rem;
+      color: #a0a0a0;
+      font-size: 0.75rem;
+    }
+  }
+
+  // Mobile Layout
+  .player-mobile {
+    display: block;
+
+    @media (min-width: 768px) {
+      display: none;
+    }
+
+    .mobile-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 1rem;
+
+      .track-artwork-wrapper {
+        width: 3rem;
+        height: 3rem;
+        background: #1a1a1a;
+        border-radius: 0.375rem;
+        flex-shrink: 0;
+        overflow: hidden;
+
+        .track-artwork-img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+        .track-artwork-placeholder {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #4a4a4a;
+        }
+      }
+
+      .track-details {
+        min-width: 0;
+        flex: 1;
+
+        .track-title {
+          color: #ffffff;
+          font-weight: 500;
+          font-size: 0.875rem;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          margin: 0;
+        }
+
+        .track-artist {
+          color: #a0a0a0;
+          font-size: 0.75rem;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          margin: 0;
+        }
+      }
+
+      .mobile-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+
+        .control-btn-mobile {
+          color: #a0a0a0;
+
+          &:hover {
+            color: #ffffff !important;
+          }
+        }
+
+        .play-pause-button-mobile {
+          background: #ffffff !important;
+          color: #000000 !important;
+          border: none !important;
+          width: 2.5rem !important;
+          height: 2.5rem !important;
+
+          &:hover {
+            background: #e5e5e5 !important;
+          }
+
+          .anticon {
+            font-size: 1rem;
+          }
+        }
+      }
+    }
+
+    .mobile-progress {
+      padding: 0 1rem 0.5rem;
+
+      .progress-slider-mobile {
+        width: 100%;
+      }
+
+      .time-row {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 0.25rem;
+
+        .time-display {
+          font-size: 0.75rem;
+          color: #a0a0a0;
+        }
+      }
+    }
+  }
+}
+
+// Override Ant Design Slider styles for black theme
+.ant-slider {
+  .ant-slider-rail {
+    background-color: #2a2a2a !important;
+  }
+
+  .ant-slider-track {
+    background-color: #ffffff !important;
+  }
+
+  .ant-slider-handle {
+    background-color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+
+    &:hover, &:focus {
+      box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.12) !important;
+    }
+  }
+}

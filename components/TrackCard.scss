@@ -1,0 +1,157 @@
+// ============================================
+// components/TrackCard.scss - ANT DESIGN
+// ============================================
+.track-card-antd {
+  background: #000000 !important;
+  border: 1px solid #1f1f1f !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  transition: all 0.2s;
+
+  &:hover {
+    transform: scale(1.02);
+    border-color: #3a3a3a !important;
+  }
+
+  &.active {
+    border: 2px solid #ffffff !important;
+  }
+
+  .ant-card-body {
+    padding: 1rem !important;
+  }
+
+  .artwork-container {
+    position: relative;
+    aspect-ratio: 1;
+    background: #000000;
+    cursor: pointer;
+    overflow: hidden;
+
+    .artwork-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .artwork-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .play-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transition: opacity 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    &:hover .play-overlay {
+      opacity: 1;
+    }
+
+    .play-overlay-button {
+      width: 4rem !important;
+      height: 4rem !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+      border: none !important;
+
+      &:hover {
+        background: #e5e5e5 !important;
+        transform: scale(1.1);
+      }
+
+      .anticon {
+        font-size: 1.5rem;
+      }
+    }
+
+    .live-badge {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      margin: 0;
+    }
+  }
+
+  .track-info {
+    .track-title {
+      font-weight: 600;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0 0 0.25rem 0;
+      font-size: 1rem;
+    }
+
+    .track-artist {
+      font-size: 0.875rem;
+      color: #a0a0a0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0 0 0.75rem 0;
+    }
+
+    .track-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+
+      .source-badge {
+        background: #1a1a1a;
+        color: #a0a0a0;
+        border: 1px solid #4a4a4a;
+        font-size: 0.75rem;
+        margin: 0;
+      }
+
+      .duration {
+        font-size: 0.75rem;
+        color: #6a6a6a;
+      }
+    }
+
+    .track-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+
+      .action-btn {
+        flex: 1;
+        color: #a0a0a0;
+        padding: 4px 8px;
+
+        &:hover {
+          color: #ffffff !important;
+        }
+
+        &.liked {
+          color: #dc2626 !important;
+
+          &:hover {
+            color: #ef4444 !important;
+          }
+        }
+      }
+
+      .action-btn-icon {
+        color: #a0a0a0;
+
+        &:hover {
+          color: #ffffff !important;
+        }
+      }
+    }
+  }
+}
