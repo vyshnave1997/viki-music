@@ -1,5 +1,5 @@
 // ============================================
-// context/AudioContext.tsx - UPDATED WITH QUEUE SUPPORT
+// context/AudioContext.tsx - FIXED MONGODB SAVE
 // ============================================
 'use client';
 
@@ -107,6 +107,31 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Save to recently played
+  const saveToRecentlyPlayed = async (track: Track) => {
+    try {
+      const response = await fetch('/api/recents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(track)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('Failed to save to recently played:', errorData);
+        
+        // Check if it's an authentication error
+        if (response.status === 401) {
+          console.warn('User not authenticated - cannot save recently played');
+        }
+      } else {
+        console.log('Track saved to recently played:', track.title);
+      }
+    } catch (error) {
+      console.error('Error saving to recently played:', error);
+    }
+  };
+
   const play = async (track: Track, newQueue?: Track[]) => {
     if (!audioRef.current) return;
 
@@ -124,12 +149,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       await audioRef.current.play();
       setIsPlaying(true);
       
-      // Add to recently played
-      await fetch('/api/recent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(track)
-      });
+      // Save to recently played (don't await - run in background)
+      saveToRecentlyPlayed(track);
 
       requestWakeLock();
     } catch (error) {
